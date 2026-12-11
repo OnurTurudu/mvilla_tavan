@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>M Villa · Parça bulucu</title>
+<style>
+  :root { --bg:#14161a; --panel:#1d2026ee; --ink:#f2efe9; --mut:#9aa0a8; --red:#e5383b; --amber:#f4a261; --line:#2c3038; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--ink); font:15px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif; overflow:hidden; }
+  #c { position:fixed; inset:0; touch-action:none; }
+  header { position:fixed; top:0; left:0; right:0; padding:calc(env(safe-area-inset-top) + 8px) 10px 8px; display:flex; gap:8px; align-items:center; background:linear-gradient(#14161af2,#14161a00); z-index:2; }
+  .seg { display:flex; background:#262a31; border-radius:10px; padding:3px; }
+  .seg button { border:0; background:none; color:var(--mut); padding:7px 11px; border-radius:8px; font-weight:600; font-size:14px; }
+  .seg button.on { background:#3a3f48; color:var(--ink); }
+  #ara { flex:1; min-width:0; border:1px solid var(--line); background:#262a31; color:var(--ink); border-radius:10px; padding:9px 11px; font-size:16px; text-transform:uppercase; }
+  #ara::placeholder { text-transform:none; color:var(--mut); }
+  #kart { position:fixed; left:8px; right:8px; bottom:calc(env(safe-area-inset-bottom) + 8px); background:var(--panel); backdrop-filter:blur(10px); border:1px solid var(--line); border-radius:14px; padding:12px 14px; z-index:2; display:none; max-height:46vh; overflow:auto; }
+  #kart .ust { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }
+  #kart .kod { font-size:32px; font-weight:800; letter-spacing:.5px; }
+  #kart .gr { color:#8fb3ff; font-weight:700; font-size:13px; text-transform:uppercase; }
+  #kart .ad { color:var(--mut); font-size:13px; }
+  #kart .sat { display:flex; gap:16px; flex-wrap:wrap; margin-top:6px; }
+  #kart .sat b { font-size:18px; }
+  #kart .sat small { display:block; color:var(--mut); font-size:11px; }
+  #kart .not { margin-top:8px; font-size:13.5px; color:#d9d4cb; }
+  #kart .ilg { margin-top:8px; display:flex; gap:6px; flex-wrap:wrap; align-items:center; font-size:12px; color:var(--mut); }
+  #kart .ilg button { border:1px solid var(--amber); color:var(--amber); background:none; border-radius:8px; padding:4px 9px; font-weight:700; font-size:13px; }
+  #arac { position:fixed; right:8px; top:calc(env(safe-area-inset-top) + 62px); display:flex; flex-direction:column; gap:6px; z-index:2; }
+  #arac button { width:44px; height:44px; border-radius:12px; border:1px solid var(--line); background:var(--panel); color:var(--ink); font-size:11px; font-weight:700; line-height:1.1; }
+  #arac button.on { border-color:var(--amber); color:var(--amber); }
+  #durum { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; color:var(--mut); z-index:1; pointer-events:none; text-align:center; padding:20px; }
+  #ipucu { position:fixed; left:0; right:0; bottom:calc(env(safe-area-inset-bottom) + 10px); text-align:center; color:var(--mut); font-size:12px; z-index:1; }
+</style>
+<script type="importmap">{"imports":{"three":"./lib/three.module.js","three/addons/":"./lib/addons/"}}</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<header>
+  <div class="seg" id="proje"><button data-t="L">Lounge</button><button data-t="E">Entrance</button></div>
+  <input id="ara" list="kodlar" placeholder="Parça kodu (ör. A1S)" autocomplete="off" autocapitalize="characters" spellcheck="false">
+  <datalist id="kodlar"></datalist>
+</header>
+<div id="arac">
+  <button id="bOdak" title="Parçaya git">ODAK</button>
+  <button id="bTum" title="Bütün tavan">TÜMÜ</button>
+  <button id="bSef" title="Diğerlerini şeffaf yap">ŞEF<br>FAF</button>
+  <button id="bYon" title="Alttan / üstten">ÜST<br>TEN</button>
+</div>
+<div id="durum">Yükleniyor…</div>
+<div id="ipucu">Parçaya dokun ya da kodunu yaz</div>
+<div id="kart"></div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const q = new URLSearchParams(location.search);
+let T = (q.get('t') || 'L').toUpperCase(); if (!['L','E'].includes(T)) T = 'L';
+let SEC = (q.get('k') || '').toUpperCase();
+
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x14161a);
+const camera = new THREE.PerspectiveCamera(45, 1, 10, 200000); camera.up.set(0, 0, 1);
+const controls = new OrbitControls(camera, canvas); controls.enableDamping = true; controls.dampingFactor = 0.12;
+scene.add(new THREE.HemisphereLight(0xfff6e8, 0x3a3428, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 1.1); sun.position.set(0.3, -0.5, -1); scene.add(sun);
+const sun2 = new THREE.DirectionalLight(0xffffff, 0.6); sun2.position.set(-0.4, 0.6, 1); scene.add(sun2);
+
+const RENK = { panel: 0xc9a877, kulak: 0xb99460, bant: 0xd6bb8e, kaburga: 0x45b36b, cita: 0x5b4c3a, raf: 0x8a8f96, kaset: 0xbf9f72, cevre: 0xdcc8a3, diger: 0x7d7468 };
+const KIRMIZI = 0xe5383b, TURUNCU = 0xf4a261;
+let grup = null, MESH = {}, DATA = null, seffaf = false, ustten = false, merkez = new THREE.Vector3();
+
+function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; if (camera.view) camera.setViewOffset(w, h, 0, camera.view.offsetY, w, h); camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+
+function newell(P) { const n = new THREE.Vector3(); for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; n.x += (a.y - b.y) * (a.z + b.z); n.y += (a.z - b.z) * (a.x + b.x); n.z += (a.x - b.x) * (a.y + b.y); } return n.normalize(); }
+function yuzGeo(faces) {
+  const pos = [];
+  for (const f of faces) {
+    const L = f.map(lp => lp.map(p => new THREE.Vector3(p[0], p[1], p[2])));
+    if (L[0].length < 3) continue;
+    const n = newell(L[0]); if (!isFinite(n.x)) continue;
+    const u = new THREE.Vector3().subVectors(L[0][1], L[0][0]).normalize(); const v = new THREE.Vector3().crossVectors(n, u);
+    const o = L[0][0];
+    const to2 = p => { const d = new THREE.Vector3().subVectors(p, o); return new THREE.Vector2(d.dot(u), d.dot(v)); };
+    const dis = L[0].map(to2), del = L.slice(1).map(h => h.map(to2));
+    let tri; try { tri = THREE.ShapeUtils.triangulateShape(dis, del); } catch (e) { continue; }
+    const hep = L[0].concat(...L.slice(1));
+    for (const t of tri) for (const i of t) { const p = hep[i]; pos.push(p.x, p.y, p.z); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g;
+}
+function plakaGeo(pl) {
+  const s = new THREE.Shape(pl.o.map(p => new THREE.Vector2(p[0], p[1])));
+  for (const h of pl.h) s.holes.push(new THREE.Path(h.map(p => new THREE.Vector2(p[0], p[1]))));
+  const g = new THREE.ExtrudeGeometry(s, { depth: pl.z1 - pl.z0, bevelEnabled: false }); g.translate(0, 0, pl.z0); return g;
+}
+const durum = document.getElementById('durum');
+async function yukle(t) {
+  durum.style.display = 'flex'; durum.textContent = 'Yükleniyor…';
+  document.querySelectorAll('#proje button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+  if (grup) { scene.remove(grup); grup.traverse(o => { o.geometry && o.geometry.dispose(); }); }
+  grup = new THREE.Group(); MESH = {};
+  DATA = await (await fetch('data/' + t + '.json', { cache: 'no-cache' })).json();
+  for (const p of DATA.parts) {
+    const g = p.pl ? plakaGeo(p.pl) : yuzGeo(p.f);
+    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: RENK[p.g] || 0xaaaaaa, roughness: 0.85, metalness: 0, side: THREE.DoubleSide, transparent: true, opacity: 1 }));
+    m.userData = { k: p.k, g: p.g, renk: RENK[p.g] || 0xaaaaaa };
+    const e = new THREE.LineSegments(new THREE.EdgesGeometry(g, 25), new THREE.LineBasicMaterial({ color: 0x2a221a, transparent: true, opacity: 0.55 }));
+    m.add(e); grup.add(m);
+    if (p.k) (MESH[p.k] = MESH[p.k] || []).push(m);
+  }
+  const bb = new THREE.Box3().setFromObject(grup); bb.getCenter(merkez); grup.position.sub(merkez); scene.add(grup); grup.updateMatrixWorld(true);
+  document.getElementById('kodlar').innerHTML = Object.keys(DATA.info).sort().map(k => `<option value="${k}">`).join('');
+  durum.style.display = 'none';
+  if (SEC && MESH[SEC]) sec(SEC, true); else { SEC = ''; tumu(); kart(); }
+}
+function kutu(ms) { const b = new THREE.Box3(); ms.forEach(m => b.expandByObject(m)); return b; }
+function bak(b, pay = 1) {
+  const c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3());
+  const vf = THREE.MathUtils.degToRad(camera.fov) / 2, hf = Math.atan(Math.tan(vf) * camera.aspect);
+  const d = Math.max(s.y / 2 / Math.tan(vf), s.x / 2 / Math.tan(hf), 900) * pay + s.z;
+  const yon = new THREE.Vector3(0, -0.2, ustten ? 1 : -1).normalize();
+  camera.position.copy(c).add(yon.multiplyScalar(d)); controls.target.copy(c); controls.update();
+}
+function tumu() { bak(kutu(grup.children), 1.3); }
+function boya() {
+  const ilg = new Set(SEC && DATA.info[SEC] ? DATA.info[SEC].r : []);
+  for (const m of grup.children) {
+    const k = m.userData.k, sec_ = k && k === SEC, il = k && ilg.has(k);
+    const mt = m.material;
+    mt.color.setHex(sec_ ? KIRMIZI : il ? TURUNCU : m.userData.renk);
+    mt.emissive.setHex(sec_ ? 0x5a0a0a : 0x000000);
+    const gizli = SEC && ['kaburga','raf'].includes(MESH[SEC][0].userData.g);   // secili parca panel arkasinda: ilgili paneller de yari seffaf
+    mt.opacity = sec_ ? 1 : (seffaf && SEC && !il) ? 0.12 : (il && gizli && seffaf) ? 0.35 : 1; mt.depthWrite = mt.opacity === 1;
+    m.children[0].material.opacity = (seffaf && SEC && !sec_ && !il) ? 0.12 : 0.55;
+    m.renderOrder = sec_ ? 2 : 0;
+  }
+}
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function kart() {
+  const el = document.getElementById('kart'); const ip = document.getElementById('ipucu');
+  const i = SEC && DATA.info[SEC];
+  if (!i) { el.style.display = 'none'; ip.style.display = 'block'; camera.clearViewOffset(); return; }
+  ip.style.display = 'none'; el.style.display = 'block';
+  el.innerHTML = `<div class="ust"><span class="kod">${esc(SEC)}</span><span class="gr">${esc(i.gr)}</span><span class="ad">${esc(i.ad)}</span></div>
+    <div class="sat">${i.o ? `<div><small>boy (su yönü) × en × kalınlık</small><b>${esc(i.o)} mm</b></div>` : ''}<div><small>plaka · no</small><b>${esc(i.p)}</b></div></div>
+    <div class="not">${esc(i.n || '')}</div>
+    ${i.r && i.r.length ? `<div class="ilg">İlgili: ${i.r.map(r => `<button data-k="${esc(r)}">${esc(r)}</button>`).join('')}</div>` : ''}`;
+  el.querySelectorAll('.ilg button').forEach(b => b.onclick = () => sec(b.dataset.k, true));
+  const w = innerWidth, h = innerHeight; camera.setViewOffset(w, h, 0, el.offsetHeight * 0.5, w, h);
+}
+function sec(k, git) {
+  SEC = k && MESH[k] ? k : '';
+  const u = new URL(location.href); u.searchParams.set('t', T); if (SEC) u.searchParams.set('k', SEC); else u.searchParams.delete('k'); history.replaceState(null, '', u);
+  if (SEC && ['kaburga','raf'].includes(MESH[SEC][0].userData.g) && !seffaf) { seffaf = true; document.getElementById('bSef').classList.add('on'); }   // panel arkasinda kalan parca
+  document.getElementById('ara').value = SEC; boya(); kart();
+  if (SEC && git) { const ilg = (DATA.info[SEC] || {}).r || []; const ms = MESH[SEC].concat(...ilg.filter(r => MESH[r]).map(r => MESH[r])); bak(kutu(ms), 3.2); }
+}
+// dokunma ile secim (surukleme degilse)
+const ray = new THREE.Raycaster(); let bas = null;
+canvas.addEventListener('pointerdown', e => bas = [e.clientX, e.clientY]);
+canvas.addEventListener('pointerup', e => {
+  if (!bas || Math.hypot(e.clientX - bas[0], e.clientY - bas[1]) > 6) return;
+  const r = canvas.getBoundingClientRect(); ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), camera);
+  const hit = ray.intersectObjects(grup.children, false).find(h => h.object.material.opacity > 0.5 && h.object.userData.k && DATA.info[h.object.userData.k]);
+  sec(hit ? hit.object.userData.k : '', false);
+});
+const ara = document.getElementById('ara');
+ara.addEventListener('change', () => { const k = ara.value.trim().toUpperCase(); if (MESH[k]) { sec(k, true); ara.blur(); } });
+ara.addEventListener('keydown', e => { if (e.key === 'Enter') { const k = ara.value.trim().toUpperCase(); if (MESH[k]) { sec(k, true); ara.blur(); } else { ara.value = ''; ara.placeholder = 'Bulunamadı: ' + k; } } });
+document.querySelectorAll('#proje button').forEach(b => b.onclick = () => { if (b.dataset.t !== T) { T = b.dataset.t; SEC = ''; yukle(T); } });
+document.getElementById('bOdak').onclick = () => SEC ? sec(SEC, true) : tumu();
+document.getElementById('bTum').onclick = tumu;
+document.getElementById('bSef').onclick = e => { seffaf = !seffaf; e.currentTarget.classList.toggle('on', seffaf); boya(); };
+document.getElementById('bYon').onclick = e => { ustten = !ustten; e.currentTarget.innerHTML = ustten ? 'ALT<br>TAN' : 'ÜST<br>TEN'; SEC ? sec(SEC, true) : tumu(); };
+
+(function don() { requestAnimationFrame(don); controls.update(); renderer.render(scene, camera); })();
+yukle(T).catch(e => { durum.textContent = 'Model yüklenemedi: ' + e.message; });
+</script>
+</body>
+</html>
